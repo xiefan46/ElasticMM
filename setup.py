@@ -46,7 +46,7 @@ setup(
     install_requires=[
         # Core dependencies (required versions)
         "ray>=2.8.0",
-        "vllm>=0.10.0",
+        "vllm==0.10.1",  # Fixed for v0 backend compatibility (set VLLM_USE_V1=0)
         "torch>=2.0.0",
         "transformers>=4.35.0",
         # HTTP and async frameworks
