@@ -179,7 +179,7 @@ class ElasticMMSystem:
             total_gpus=8,
             text_gpus=2,
             multimodal_gpus=6,
-            model_path="/root/lzd/model/qwen2.5-VL",
+            model_path="/workspace/models/Qwen2.5-VL-7B-Instruct",
             backend_type="v0"  # Default to v0 backend
         )
     
