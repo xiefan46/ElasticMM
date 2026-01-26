@@ -16,7 +16,8 @@
 #   --port PORT           Proxy port (default: 10001)
 #   --num-prompts N       Number of prompts to test (default: 50)
 #   --request-rate RATE   Requests per second (default: inf)
-#   --dataset NAME        Dataset name: random, sharegpt, hf (default: random)
+#   --dataset NAME        Dataset name: random, sharegpt, hf (default: hf)
+#   --dataset-path PATH   Dataset path for hf/sharegpt (default: lmarena-ai/VisionArena-Chat)
 #   --input-len N         Input length for random dataset (default: 128)
 #   --output-len N        Output length for random dataset (default: 64)
 #   --total-gpus N        Total GPUs (default: 8)
@@ -39,9 +40,10 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 ###############################################################################
 MODEL="${MODEL:-~/models/Qwen2.5-VL-7B-Instruct}"
 PORT="${PORT:-10001}"
-NUM_PROMPTS="${NUM_PROMPTS:-50}"
+NUM_PROMPTS="${NUM_PROMPTS:-100}"
 REQUEST_RATE="${REQUEST_RATE:-inf}"
-DATASET="${DATASET:-random}"
+DATASET="${DATASET:-hf}"
+DATASET_PATH="${DATASET_PATH:-lmarena-ai/VisionArena-Chat}"
 INPUT_LEN="${INPUT_LEN:-128}"
 OUTPUT_LEN="${OUTPUT_LEN:-64}"
 TOTAL_GPUS="${TOTAL_GPUS:-8}"
@@ -176,6 +178,10 @@ while [[ $# -gt 0 ]]; do
             DATASET="$2"
             shift 2
             ;;
+        --dataset-path)
+            DATASET_PATH="$2"
+            shift 2
+            ;;
         --input-len)
             INPUT_LEN="$2"
             shift 2
@@ -227,6 +233,7 @@ log "  Port:          $PORT"
 log "  Num Prompts:   $NUM_PROMPTS"
 log "  Request Rate:  $REQUEST_RATE"
 log "  Dataset:       $DATASET"
+log "  Dataset Path:  $DATASET_PATH"
 log "  Input Length:  $INPUT_LEN"
 log "  Output Length: $OUTPUT_LEN"
 log "  Total GPUs:    $TOTAL_GPUS"
@@ -323,12 +330,7 @@ case "$DATASET" in
     hf)
         BENCH_CMD="$BENCH_CMD \
             --dataset-name hf \
-            --hf-output-len $OUTPUT_LEN"
-        if [ -n "${DATASET_PATH:-}" ]; then
-            BENCH_CMD="$BENCH_CMD --dataset-path $DATASET_PATH"
-        else
-            log "Warning: HF dataset requires --dataset-path. Using default if available."
-        fi
+            --dataset-path $DATASET_PATH"
         ;;
     *)
         log_error "Unknown dataset: $DATASET"
