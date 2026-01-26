@@ -1,4 +1,5 @@
 import aiohttp
+import json
 import socket
 import threading
 import time
@@ -335,7 +336,9 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                 nonlocal accumulated_text
                 last_output_len = 0
                 finished = False
-                
+                created_time = int(time.time())
+                model_name = original_request_data.get("model", "elasticmm")
+
                 # Get or create event for this request
                 output_event = None
                 if hasattr(backend, '_request_output_events'):
@@ -367,22 +370,39 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                                         # Escape JSON special characters
                                         new_text_escaped = new_text.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\r', '\\r')
                                         
-                                        # Stream the new text
-                                        yield f'data: {{"choices": [{{"delta": {{"content": "{new_text_escaped}"}}}}]}}\n\n'
+                                        # Stream the new text (OpenAI compatible format)
+                                        chunk = {
+                                            "id": f"chatcmpl-{request_id}",
+                                            "object": "chat.completion.chunk",
+                                            "created": created_time,
+                                            "model": model_name,
+                                            "choices": [{"index": 0, "delta": {"content": new_text}, "finish_reason": None}]
+                                        }
+                                        yield f'data: {json.dumps(chunk)}\n\n'
                             
                             if output.finished:
                                 # Request completed
                                 finish_reason = getattr(output, 'finish_reason', None) or "stop"
-                                finish_reason_escaped = finish_reason.replace('\\', '\\\\').replace('"', '\\"')
 
                                 # Calculate token counts for usage
                                 completion_tokens = len(output.output_token_ids) if output.output_token_ids else 0
                                 prompt_tokens = v0_request.get_input_len() if hasattr(v0_request, 'get_input_len') else 0
                                 total_tokens = prompt_tokens + completion_tokens
 
-                                # Include usage in final chunk (for stream_options.include_usage)
-                                usage_json = f'"usage": {{"prompt_tokens": {prompt_tokens}, "completion_tokens": {completion_tokens}, "total_tokens": {total_tokens}}}'
-                                yield f'data: {{"choices": [{{"delta": {{}}, "finish_reason": "{finish_reason_escaped}"}}], {usage_json}}}\n\n'
+                                # Final chunk with finish_reason and usage (OpenAI compatible format)
+                                final_chunk = {
+                                    "id": f"chatcmpl-{request_id}",
+                                    "object": "chat.completion.chunk",
+                                    "created": created_time,
+                                    "model": model_name,
+                                    "choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}],
+                                    "usage": {
+                                        "prompt_tokens": prompt_tokens,
+                                        "completion_tokens": completion_tokens,
+                                        "total_tokens": total_tokens
+                                    }
+                                }
+                                yield f'data: {json.dumps(final_chunk)}\n\n'
                                 yield 'data: [DONE]\n\n'
                                 print(f"ElasticMM LOG: Request {request_id} completed: prompt_tokens={prompt_tokens}, completion_tokens={completion_tokens}")
                                 finished = True
