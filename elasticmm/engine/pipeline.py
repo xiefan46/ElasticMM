@@ -213,7 +213,11 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
         if is_v0_backend:
             # V0 backend: directly call backend.add_request()
             from elasticmm.engine.v0.utils import Request as V0Request
-            
+
+            # Debug: print raw request data
+            print(f"ElasticMM DEBUG: Raw request keys: {list(original_request_data.keys())}")
+            print(f"ElasticMM DEBUG: Raw request data (first 500 chars): {str(original_request_data)[:500]}")
+
             # Convert HTTP request to V0Request
             messages = original_request_data.get("messages", [])
             prompt = ""
