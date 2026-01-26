@@ -349,12 +349,16 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                     if request_outputs:
                         print(f"ElasticMM LOG: Got {len(request_outputs)} outputs for request {request_id}")
                         for output in request_outputs:
+                            # Debug: print output details
+                            print(f"ElasticMM DEBUG: output.output_token_ids={output.output_token_ids[:10] if output.output_token_ids else None}... (len={len(output.output_token_ids) if output.output_token_ids else 0}), finished={output.finished}, last_output_len={last_output_len}")
+
                             # Decode token_ids to text
                             if backend.tokenizer and output.output_token_ids:
                                 # Decode only new tokens
                                 current_len = len(output.output_token_ids)
                                 if current_len > last_output_len:
                                     new_tokens = output.output_token_ids[last_output_len:]
+                                    print(f"ElasticMM DEBUG: new_tokens={new_tokens[:10] if new_tokens else None}... (len={len(new_tokens) if new_tokens else 0})")
                                     if new_tokens:
                                         new_text = backend.tokenizer.decode(new_tokens, skip_special_tokens=True)
                                         accumulated_text += new_text
