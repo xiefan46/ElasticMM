@@ -258,7 +258,8 @@ log "Server log: $SERVER_LOG"
 
 cd "$PROJECT_DIR"
 
-python scripts/start_server.py \
+# Use unbuffered output to ensure logs are written in real-time
+PYTHONUNBUFFERED=1 python scripts/start_server.py \
     --model "$MODEL" \
     --port "$PORT" \
     --total-gpus "$TOTAL_GPUS" \
