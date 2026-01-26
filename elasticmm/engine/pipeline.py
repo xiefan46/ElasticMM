@@ -241,10 +241,13 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                                 prompt += f"{role}: {item.get('text', '')}\n"
                 print(f"ElasticMM LOG: Using /v1/chat/completions format, messages count: {len(messages)}")
             
+            # Support both max_tokens and max_completion_tokens (newer vllm bench uses max_completion_tokens)
+            max_tokens = original_request_data.get("max_tokens") or original_request_data.get("max_completion_tokens") or 100
+
             v0_request = V0Request(
                 request_id=random_uuid(),
                 prompt=prompt.strip(),
-                max_tokens=original_request_data.get("max_tokens", 100),
+                max_tokens=max_tokens,
                 temperature=original_request_data.get("temperature", 0.7),
             )
             

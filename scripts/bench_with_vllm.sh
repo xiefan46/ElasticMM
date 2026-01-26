@@ -3,9 +3,9 @@
 # ElasticMM End-to-End Benchmark Script with vLLM Bench
 #
 # This script:
-#   1. Starts the ElasticMM server
+#   1. Starts the ElasticMM server (using server conda env with vllm 0.10.1)
 #   2. Waits for the server to be ready
-#   3. Runs vllm bench serve to benchmark the system
+#   3. Runs vllm bench serve (using bench conda env with latest vllm)
 #   4. Cleans up all resources
 #
 # Usage:
@@ -24,8 +24,23 @@
 #   --text-gpus N         Text GPUs (default: 2)
 #   --multimodal-gpus N   Multimodal GPUs (default: 6)
 #   --timeout SECONDS     Server startup timeout (default: 600)
+#   --server-env NAME     Conda env for server (default: current env)
+#   --bench-env NAME      Conda env for vllm bench (default: current env)
 #   --skip-cleanup        Don't cleanup after test
 #   --help                Show this help message
+#
+# Environment Setup:
+#   For multimodal benchmarks with VisionArena dataset, you need two envs:
+#   1. Server env: ElasticMM with vllm 0.10.1
+#   2. Bench env: Latest vllm for vllm bench (multimodal support)
+#
+#   Example:
+#     conda create -n vllm_bench python=3.10
+#     conda activate vllm_bench
+#     pip install vllm  # latest version
+#
+#   Then run:
+#     ./scripts/bench_with_vllm.sh --server-env epd --bench-env vllm_bench
 #
 ###############################################################################
 
@@ -52,6 +67,16 @@ MULTIMODAL_GPUS="${MULTIMODAL_GPUS:-6}"
 TIMEOUT="${TIMEOUT:-600}"
 SKIP_CLEANUP="${SKIP_CLEANUP:-false}"
 
+# Conda environment settings (empty means use current environment)
+SERVER_ENV="${SERVER_ENV:-}"
+BENCH_ENV="${BENCH_ENV:-}"
+
+# Conda base path (auto-detect)
+CONDA_BASE="${CONDA_PREFIX%/*}"
+if [[ "$CONDA_BASE" == *"/envs" ]]; then
+    CONDA_BASE="${CONDA_BASE%/envs}"
+fi
+
 # Derived paths
 LOG_DIR="${PROJECT_DIR}/bench_logs"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
@@ -75,8 +100,25 @@ log_error() {
 }
 
 show_help() {
-    head -40 "$0" | tail -35
+    head -50 "$0" | tail -45
     exit 0
+}
+
+# Run a command in a specified conda environment
+# Usage: run_in_env ENV_NAME command args...
+# If ENV_NAME is empty, runs in current environment
+run_in_env() {
+    local env_name="$1"
+    shift
+
+    if [ -z "$env_name" ]; then
+        # No env specified, run directly
+        "$@"
+    else
+        # Run in specified conda environment
+        # Use conda run for clean environment activation
+        conda run -n "$env_name" --no-capture-output "$@"
+    fi
 }
 
 cleanup() {
@@ -210,6 +252,14 @@ while [[ $# -gt 0 ]]; do
             SKIP_CLEANUP="true"
             shift
             ;;
+        --server-env)
+            SERVER_ENV="$2"
+            shift 2
+            ;;
+        --bench-env)
+            BENCH_ENV="$2"
+            shift 2
+            ;;
         --help|-h)
             show_help
             ;;
@@ -239,6 +289,8 @@ log "  Output Length: $OUTPUT_LEN"
 log "  Total GPUs:    $TOTAL_GPUS"
 log "  Text GPUs:     $TEXT_GPUS"
 log "  MM GPUs:       $MULTIMODAL_GPUS"
+log "  Server Env:    ${SERVER_ENV:-current}"
+log "  Bench Env:     ${BENCH_ENV:-current}"
 log "========================================"
 
 # Create directories
@@ -261,18 +313,42 @@ log "Previous state cleaned"
 ###############################################################################
 log ""
 log "Step 2: Starting ElasticMM server..."
+if [ -n "$SERVER_ENV" ]; then
+    log "Using conda environment: $SERVER_ENV"
+fi
 log "Server log: $SERVER_LOG"
 
 cd "$PROJECT_DIR"
 
+# Build server command
+SERVER_CMD="python scripts/start_server.py \
+    --model $MODEL \
+    --port $PORT \
+    --total-gpus $TOTAL_GPUS \
+    --text-gpus $TEXT_GPUS \
+    --multimodal-gpus $MULTIMODAL_GPUS"
+
 # Use unbuffered output to ensure logs are written in real-time
-PYTHONUNBUFFERED=1 python scripts/start_server.py \
-    --model "$MODEL" \
-    --port "$PORT" \
-    --total-gpus "$TOTAL_GPUS" \
-    --text-gpus "$TEXT_GPUS" \
-    --multimodal-gpus "$MULTIMODAL_GPUS" \
-    > "$SERVER_LOG" 2>&1 &
+if [ -n "$SERVER_ENV" ]; then
+    # Run in specified conda environment
+    PYTHONUNBUFFERED=1 conda run -n "$SERVER_ENV" --no-capture-output \
+        python scripts/start_server.py \
+        --model "$MODEL" \
+        --port "$PORT" \
+        --total-gpus "$TOTAL_GPUS" \
+        --text-gpus "$TEXT_GPUS" \
+        --multimodal-gpus "$MULTIMODAL_GPUS" \
+        > "$SERVER_LOG" 2>&1 &
+else
+    # Run in current environment
+    PYTHONUNBUFFERED=1 python scripts/start_server.py \
+        --model "$MODEL" \
+        --port "$PORT" \
+        --total-gpus "$TOTAL_GPUS" \
+        --text-gpus "$TEXT_GPUS" \
+        --multimodal-gpus "$MULTIMODAL_GPUS" \
+        > "$SERVER_LOG" 2>&1 &
+fi
 
 SERVER_PID=$!
 log "Server started with PID: $SERVER_PID"
@@ -293,9 +369,14 @@ log "Server is ready!"
 ###############################################################################
 log ""
 log "Step 3: Running vLLM benchmark..."
+if [ -n "$BENCH_ENV" ]; then
+    log "Using conda environment: $BENCH_ENV"
+fi
 log "Benchmark log: $BENCH_LOG"
 
 # Build benchmark command based on dataset type
+# Note: newer vllm uses --backend, older versions use --endpoint-type
+# We use --backend which works with latest vllm
 BENCH_CMD="vllm bench serve \
     --model $MODEL \
     --backend openai-chat \
@@ -341,14 +422,27 @@ esac
 log "Running: $BENCH_CMD"
 echo ""
 
-# Run benchmark
-if eval "$BENCH_CMD" 2>&1 | tee "$BENCH_LOG"; then
-    log ""
-    log "Benchmark completed successfully!"
+# Run benchmark in specified environment
+if [ -n "$BENCH_ENV" ]; then
+    # Run in specified conda environment
+    if conda run -n "$BENCH_ENV" --no-capture-output bash -c "$BENCH_CMD" 2>&1 | tee "$BENCH_LOG"; then
+        log ""
+        log "Benchmark completed successfully!"
+    else
+        BENCH_EXIT_CODE=$?
+        log_error "Benchmark failed with exit code: $BENCH_EXIT_CODE"
+        log "Check benchmark log: $BENCH_LOG"
+    fi
 else
-    BENCH_EXIT_CODE=$?
-    log_error "Benchmark failed with exit code: $BENCH_EXIT_CODE"
-    log "Check benchmark log: $BENCH_LOG"
+    # Run in current environment
+    if eval "$BENCH_CMD" 2>&1 | tee "$BENCH_LOG"; then
+        log ""
+        log "Benchmark completed successfully!"
+    else
+        BENCH_EXIT_CODE=$?
+        log_error "Benchmark failed with exit code: $BENCH_EXIT_CODE"
+        log "Check benchmark log: $BENCH_LOG"
+    fi
 fi
 
 ###############################################################################
