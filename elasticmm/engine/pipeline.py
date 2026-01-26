@@ -374,8 +374,17 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                                 # Request completed
                                 finish_reason = getattr(output, 'finish_reason', None) or "stop"
                                 finish_reason_escaped = finish_reason.replace('\\', '\\\\').replace('"', '\\"')
-                                yield f'data: {{"choices": [{{"delta": {{}}, "finish_reason": "{finish_reason_escaped}"}}]}}\n\n'
+
+                                # Calculate token counts for usage
+                                completion_tokens = len(output.output_token_ids) if output.output_token_ids else 0
+                                prompt_tokens = v0_request.get_input_len() if hasattr(v0_request, 'get_input_len') else 0
+                                total_tokens = prompt_tokens + completion_tokens
+
+                                # Include usage in final chunk (for stream_options.include_usage)
+                                usage_json = f'"usage": {{"prompt_tokens": {prompt_tokens}, "completion_tokens": {completion_tokens}, "total_tokens": {total_tokens}}}'
+                                yield f'data: {{"choices": [{{"delta": {{}}, "finish_reason": "{finish_reason_escaped}"}}], {usage_json}}}\n\n'
                                 yield 'data: [DONE]\n\n'
+                                print(f"ElasticMM LOG: Request {request_id} completed: prompt_tokens={prompt_tokens}, completion_tokens={completion_tokens}")
                                 finished = True
                                 break
                     else:
