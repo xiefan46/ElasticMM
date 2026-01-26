@@ -102,6 +102,8 @@ class SystemConfig:
     max_model_len: int = 8192
 
     def __post_init__(self):
+        # Expand ~ in model_path
+        self.model_path = os.path.expanduser(self.model_path)
         if self.total_gpus < 2:
             raise ValueError("System requires at least 2 GPUs")
         if self.backend_type not in ["v0", "v1"]:
