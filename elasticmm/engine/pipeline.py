@@ -219,18 +219,26 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
             print(f"ElasticMM DEBUG: Raw request data (first 500 chars): {str(original_request_data)[:500]}")
 
             # Convert HTTP request to V0Request
-            messages = original_request_data.get("messages", [])
+            # Support both /v1/completions format (prompt) and /v1/chat/completions format (messages)
             prompt = ""
-            for msg in messages:
-                role = msg.get("role", "")
-                content = msg.get("content", "")
-                if isinstance(content, str):
-                    prompt += f"{role}: {content}\n"
-                elif isinstance(content, list):
-                    # Handle multimodal content
-                    for item in content:
-                        if item.get("type") == "text":
-                            prompt += f"{role}: {item.get('text', '')}\n"
+            if "prompt" in original_request_data:
+                # /v1/completions format - direct prompt string
+                prompt = original_request_data.get("prompt", "")
+                print(f"ElasticMM LOG: Using /v1/completions format, prompt length: {len(prompt)}")
+            elif "messages" in original_request_data:
+                # /v1/chat/completions format - extract from messages
+                messages = original_request_data.get("messages", [])
+                for msg in messages:
+                    role = msg.get("role", "")
+                    content = msg.get("content", "")
+                    if isinstance(content, str):
+                        prompt += f"{role}: {content}\n"
+                    elif isinstance(content, list):
+                        # Handle multimodal content
+                        for item in content:
+                            if item.get("type") == "text":
+                                prompt += f"{role}: {item.get('text', '')}\n"
+                print(f"ElasticMM LOG: Using /v1/chat/completions format, messages count: {len(messages)}")
             
             v0_request = V0Request(
                 request_id=random_uuid(),
@@ -239,10 +247,9 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                 temperature=original_request_data.get("temperature", 0.7),
             )
             
-            # Handle multimodal data if present
+            # Handle multimodal data if present (only for chat completions format)
             # ⚠️  IMPORTANT: Only collect the FIRST image (Qwen2.5-VL limitation: 1 image per request)
             first_image = None
-            print(f"ElasticMM LOG: Processing request, messages count: {len(original_request_data.get('messages', []))}")
             if "messages" in original_request_data:
                 for msg_idx, msg in enumerate(original_request_data["messages"]):
                     if first_image:
