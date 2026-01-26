@@ -389,20 +389,31 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                                 prompt_tokens = v0_request.get_input_len() if hasattr(v0_request, 'get_input_len') else 0
                                 total_tokens = prompt_tokens + completion_tokens
 
-                                # Final chunk with finish_reason and usage (OpenAI compatible format)
+                                # Final chunk with finish_reason (OpenAI compatible format)
                                 final_chunk = {
                                     "id": f"chatcmpl-{request_id}",
                                     "object": "chat.completion.chunk",
                                     "created": created_time,
                                     "model": model_name,
-                                    "choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}],
+                                    "choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}]
+                                }
+                                yield f'data: {json.dumps(final_chunk)}\n\n'
+
+                                # Separate usage chunk (required for vllm bench to count tokens)
+                                # When stream_options.include_usage=true, usage must be in a separate chunk
+                                usage_chunk = {
+                                    "id": f"chatcmpl-{request_id}",
+                                    "object": "chat.completion.chunk",
+                                    "created": created_time,
+                                    "model": model_name,
+                                    "choices": [],
                                     "usage": {
                                         "prompt_tokens": prompt_tokens,
                                         "completion_tokens": completion_tokens,
                                         "total_tokens": total_tokens
                                     }
                                 }
-                                yield f'data: {json.dumps(final_chunk)}\n\n'
+                                yield f'data: {json.dumps(usage_chunk)}\n\n'
                                 yield 'data: [DONE]\n\n'
                                 print(f"ElasticMM LOG: Request {request_id} completed: prompt_tokens={prompt_tokens}, completion_tokens={completion_tokens}")
                                 finished = True
