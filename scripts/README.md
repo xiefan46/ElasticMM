@@ -31,7 +31,7 @@ End-to-end benchmark script that:
 **Options:**
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--model PATH` | `/root/lzd/model/qwen2.5-VL` | Model path |
+| `--model PATH` | `~/models/Qwen2.5-VL-7B-Instruct` | Model path |
 | `--port PORT` | `10001` | Proxy port |
 | `--num-prompts N` | `50` | Number of test prompts |
 | `--request-rate RATE` | `inf` | Requests per second |
@@ -72,7 +72,7 @@ python scripts/start_server.py [OPTIONS]
 **Options:**
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--model PATH` | `/root/lzd/model/qwen2.5-VL` | Model path |
+| `--model PATH` | `~/models/Qwen2.5-VL-7B-Instruct` | Model path |
 | `--port PORT` | `10001` | Proxy port |
 | `--total-gpus N` | `8` | Total GPUs |
 | `--text-gpus N` | `2` | Text GPUs |
@@ -107,7 +107,7 @@ python scripts/quick_test.py [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--port PORT` | `10001` | Server port |
-| `--model MODEL` | `/root/lzd/model/qwen2.5-VL` | Model name |
+| `--model MODEL` | `~/models/Qwen2.5-VL-7B-Instruct` | Model name |
 | `--num-requests N` | `3` | Test requests to send |
 | `--max-tokens N` | `50` | Max tokens per request |
 

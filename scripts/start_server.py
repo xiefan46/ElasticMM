@@ -26,7 +26,7 @@ def parse_args():
     parser.add_argument(
         "--model",
         type=str,
-        default="/root/lzd/model/qwen2.5-VL",
+        default="~/models/Qwen2.5-VL-7B-Instruct",
         help="Path to the model"
     )
     parser.add_argument(

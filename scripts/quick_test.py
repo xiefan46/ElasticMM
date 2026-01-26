@@ -116,7 +116,7 @@ async def main():
     parser.add_argument(
         "--model",
         type=str,
-        default="/root/lzd/model/qwen2.5-VL",
+        default="~/models/Qwen2.5-VL-7B-Instruct",
         help="Model name/path",
     )
     parser.add_argument(

@@ -12,7 +12,7 @@
 #   ./scripts/bench_with_vllm.sh [OPTIONS]
 #
 # Options:
-#   --model PATH          Model path (default: /root/lzd/model/qwen2.5-VL)
+#   --model PATH          Model path (default: ~/models/Qwen2.5-VL-7B-Instruct)
 #   --port PORT           Proxy port (default: 10001)
 #   --num-prompts N       Number of prompts to test (default: 50)
 #   --request-rate RATE   Requests per second (default: inf)
@@ -37,7 +37,7 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 ###############################################################################
 # Default Configuration
 ###############################################################################
-MODEL="${MODEL:-/root/lzd/model/qwen2.5-VL}"
+MODEL="${MODEL:-~/models/Qwen2.5-VL-7B-Instruct}"
 PORT="${PORT:-10001}"
 NUM_PROMPTS="${NUM_PROMPTS:-50}"
 REQUEST_RATE="${REQUEST_RATE:-inf}"
