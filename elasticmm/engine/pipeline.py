@@ -273,11 +273,14 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                                 if image_url.startswith("data:image"):
                                     # Base64 encoded image
                                     import base64
+                                    from PIL import Image
+                                    from io import BytesIO
                                     try:
                                         header, encoded = image_url.split(",", 1)
                                         image_data = base64.b64decode(encoded)
-                                        first_image = image_data
-                                        print(f"ElasticMM LOG: Successfully decoded base64 image, size: {len(image_data)} bytes")
+                                        # Convert bytes to PIL.Image (vLLM expects PIL.Image, not raw bytes)
+                                        first_image = Image.open(BytesIO(image_data))
+                                        print(f"ElasticMM LOG: Successfully decoded base64 image, size: {len(image_data)} bytes, PIL size: {first_image.size}")
                                         break  # Stop after first image
                                     except Exception as e:
                                         print(f"ElasticMM LOG: Error decoding image: {e}")
@@ -290,11 +293,11 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                                     continue
                                 elif os.path.exists(image_url):
                                     # Handle file path
+                                    from PIL import Image
                                     try:
-                                        with open(image_url, 'rb') as f:
-                                            image_data = f.read()
-                                        first_image = image_data
-                                        print(f"ElasticMM LOG: Successfully read image file, size: {len(image_data)} bytes")
+                                        # Open image directly as PIL.Image (vLLM expects PIL.Image, not raw bytes)
+                                        first_image = Image.open(image_url)
+                                        print(f"ElasticMM LOG: Successfully read image file, PIL size: {first_image.size}")
                                         break  # Stop after first image
                                     except Exception as e:
                                         print(f"ElasticMM LOG: Error reading image file {image_url}: {e}")
