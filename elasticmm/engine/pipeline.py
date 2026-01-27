@@ -228,6 +228,8 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                 print(f"ElasticMM LOG: Using /v1/completions format, prompt length: {len(prompt)}")
             elif "messages" in original_request_data:
                 # /v1/chat/completions format - extract from messages
+                # For Qwen2.5-VL, we need to include image placeholder tokens in the prompt
+                # Format: <|vision_start|><|image_pad|><|vision_end|>
                 messages = original_request_data.get("messages", [])
                 for msg in messages:
                     role = msg.get("role", "")
@@ -235,10 +237,15 @@ def create_disagg_proxy_app(service_discovery_host: str = "0.0.0.0",
                     if isinstance(content, str):
                         prompt += f"{role}: {content}\n"
                     elif isinstance(content, list):
-                        # Handle multimodal content
+                        # Handle multimodal content - build prompt with image placeholders
+                        msg_text_parts = []
                         for item in content:
                             if item.get("type") == "text":
-                                prompt += f"{role}: {item.get('text', '')}\n"
+                                msg_text_parts.append(item.get('text', ''))
+                            elif item.get("type") == "image_url":
+                                # Insert Qwen2.5-VL image placeholder token
+                                msg_text_parts.append("<|vision_start|><|image_pad|><|vision_end|>")
+                        prompt += f"{role}: {' '.join(msg_text_parts)}\n"
                 print(f"ElasticMM LOG: Using /v1/chat/completions format, messages count: {len(messages)}")
             
             # Support both max_tokens and max_completion_tokens (newer vllm bench uses max_completion_tokens)
