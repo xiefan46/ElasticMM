@@ -204,7 +204,7 @@ class ElasticMMSystem:
                 'tensor_parallel_size': 1,
                 'gpu_memory_utilization': self.config.gpu_memory_utilization,
                 'kv_transfer_method': 'p2p_copy',
-                'limit_mm_per_prompt': {"image": 500},  # Allow up to 500 image tiles per prompt (high-res images split into many tiles)
+                'limit_mm_per_prompt': {"image": 10000},  # Allow up to 10000 image tiles per prompt (high-res images split into many tiles)
                 'sd_host': self.config.sd_host,
                 'sd_port': self.config.sd_port,
                 'proxy_port': self.config.proxy_port,
