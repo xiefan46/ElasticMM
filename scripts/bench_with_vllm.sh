@@ -17,8 +17,9 @@
 #   --num-prompts N       Number of prompts to test (default: 50)
 #   --request-rate RATE   Requests per second (default: inf)
 #   --dataset NAME        Dataset name: random, sharegpt, hf (default: hf)
-#   --dataset-path PATH   Dataset path for hf/sharegpt (default: TIGER-Lab/VisualWebInstruct)
-#   --hf-subset NAME      HuggingFace dataset subset (default: visualwebinstruct)
+#   --dataset-path PATH   Dataset path for hf/sharegpt (default: Lin-Chen/MMStar)
+#   --hf-subset NAME      HuggingFace dataset subset (default: none)
+#   --hf-split NAME       HuggingFace dataset split (default: val)
 #   --input-len N         Input length for random dataset (default: 128)
 #   --output-len N        Output length for random dataset (default: 64)
 #   --total-gpus N        Total GPUs (default: 8)
@@ -59,8 +60,9 @@ PORT="${PORT:-10001}"
 NUM_PROMPTS="${NUM_PROMPTS:-100}"
 REQUEST_RATE="${REQUEST_RATE:-inf}"
 DATASET="${DATASET:-hf}"
-DATASET_PATH="${DATASET_PATH:-TIGER-Lab/VisualWebInstruct}"
-HF_SUBSET="${HF_SUBSET:-visualwebinstruct}"
+DATASET_PATH="${DATASET_PATH:-Lin-Chen/MMStar}"
+HF_SUBSET="${HF_SUBSET:-}"
+HF_SPLIT="${HF_SPLIT:-val}"
 INPUT_LEN="${INPUT_LEN:-128}"
 OUTPUT_LEN="${OUTPUT_LEN:-64}"
 TOTAL_GPUS="${TOTAL_GPUS:-8}"
@@ -230,6 +232,10 @@ while [[ $# -gt 0 ]]; do
             HF_SUBSET="$2"
             shift 2
             ;;
+        --hf-split)
+            HF_SPLIT="$2"
+            shift 2
+            ;;
         --input-len)
             INPUT_LEN="$2"
             shift 2
@@ -290,7 +296,8 @@ log "  Num Prompts:   $NUM_PROMPTS"
 log "  Request Rate:  $REQUEST_RATE"
 log "  Dataset:       $DATASET"
 log "  Dataset Path:  $DATASET_PATH"
-log "  HF Subset:     $HF_SUBSET"
+log "  HF Subset:     ${HF_SUBSET:-none}"
+log "  HF Split:      $HF_SPLIT"
 log "  Input Length:  $INPUT_LEN"
 log "  Output Length: $OUTPUT_LEN"
 log "  Total GPUs:    $TOTAL_GPUS"
@@ -419,8 +426,11 @@ case "$DATASET" in
         BENCH_CMD="$BENCH_CMD \
             --dataset-name hf \
             --dataset-path $DATASET_PATH \
-            --hf-subset $HF_SUBSET \
-            --hf-split train"
+            --hf-split $HF_SPLIT"
+        # Add subset only if specified
+        if [ -n "$HF_SUBSET" ]; then
+            BENCH_CMD="$BENCH_CMD --hf-subset $HF_SUBSET"
+        fi
         ;;
     *)
         log_error "Unknown dataset: $DATASET"
